@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navi_app/models/app_user.dart';
+import 'package:navi_app/models/backhaul_trip.dart';
 import 'package:navi_app/models/driver_trip.dart';
 import 'package:navi_app/models/shipment.dart';
 import 'package:navi_app/services/supabase_service.dart';
@@ -73,5 +74,48 @@ void main() {
   test('rôles base de données trader/driver', () {
     expect(UserRole.shipper.dbValue, 'trader');
     expect(UserRole.driver.dbValue, 'driver');
+  });
+
+  test('lecture d un trajet backhaul et capacites', () {
+    final trip = BackhaulTrip.fromMap({
+      'id': 'b1',
+      'driver_name': 'Moussa Sanogo',
+      'truck_plate': 'NAVI-BH-01',
+      'vehicle_type': 'truck',
+      'origin': 'Kadiolo',
+      'destination': 'Sikasso',
+      'departure_time': '2027-01-03T08:00:00+00:00',
+      'total_capacity': 10000,
+      'occupied_capacity': 4000,
+      'available_capacity': 6000,
+      'price_per_kg': 250,
+      'status': 'available',
+    });
+    expect(trip.isAvailable, isTrue);
+    expect(trip.vehicleType, VehicleType.truck);
+    expect(trip.availableCapacity, 6000);
+    expect(trip.pricePerKg, 250);
+    expect(trip.fillRatio, closeTo(0.4, 0.0001));
+    expect(trip.departureTime, isNotNull);
+  });
+
+  test('trajet plein ou sans capacite indisponible', () {
+    final full = BackhaulTrip.fromMap({
+      'id': 'b2',
+      'total_capacity': 10000,
+      'occupied_capacity': 10000,
+      'available_capacity': 0,
+      'price_per_kg': 250,
+      'status': 'full',
+    });
+    expect(full.isAvailable, isFalse);
+    expect(full.fillRatio, closeTo(1.0, 0.0001));
+  });
+
+  test('formatage des kilogrammes', () {
+    expect(formatKilograms(6000), '6 000 kg');
+    expect(formatKilograms(10000), '10 000 kg');
+    expect(formatKilograms(2.5), '2.5 kg');
+    expect(formatKilograms(0), '0 kg');
   });
 }

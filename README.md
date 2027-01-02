@@ -76,6 +76,23 @@ flutter build apk --debug
 
 ملاحظة: الإشعارات تعمل على Android 7.0+، وتحتاج إذن الإشعارات. لاستقبال أسرع مع الشاشة مطفأة استخدم زر «Améliorer la réception (batterie)».
 
+## التكافل — Backhaul Sharing
+
+ميزة جديدة متاحة للتاجر من تبويب **Backhaul** (أيقونة المصافحة) في شريط التنقل:
+
+- البحث عن الرحلات المتاحة حسب مسار محدد (الافتراضي: **Kadiolo → Sikasso**).
+- كل بطاقة تعرض: اسم السائق، نوع المركبة واللوحة، وقت الانطلاق، السعة الكلية/المشغولة/المتبقية بالكيلوغرام، والسعر لكل كجم.
+- إدخال الوزن المطلوب بالكيلوغرام والضغط على **Réserver**.
+- الحجز يتم عبر دالة Supabase ‏`book_backhaul_capacity` (ذرّية باستخدام `FOR UPDATE`):
+  - `available_capacity = available_capacity - weight`
+  - `occupied_capacity = occupied_capacity + weight`
+  - إذا أصبحت السعة المتبقية صفرًا يصبح `status = 'full'`، وإلا يبقى `available`.
+  - يُرفض الحجز إذا تجاوز الوزن السعة المتاحة أو كان الطريق ممتلئًا، ولا يمكن الحجز دون تسجيل الدخول.
+- أُضيفت الأعمدة إلى جدول `trips` الموجود عبر الترحيل `supabase/migrations/0003_backhaul_sharing.sql`: `origin`, `departure_time`, `total_capacity`, `occupied_capacity`, `available_capacity`, `price_per_kg`.
+- أُدرجت رحلتان تجريبيتان على مسار Kadiolo → Sikasso: شاحنة (Moussa Sanogo، 6 000 كجم متاحة، 250 FCFA/كجم) وتريسيكل (Bakary Coulibaly، 400 كجم متاحة، 120 FCFA/كجم).
+
+> الترحيل `0003_backhaul_sharing.sql` مُضمَّن الآن في `supabase/setup_all.sql`، ومطبَّق على مشروع Supabase الحالي.
+
 ## بنية المشروع
 
 ```
@@ -92,11 +109,14 @@ lib/
   screens/shipments_screen.dart الشحنات + قبول/تحديث الحالة
   screens/create_shipment_screen.dart
   screens/add_driver_screen.dart
+  screens/backhaul_screen.dart  شاشة التكافل (بحث + بطاقات + حجز)
   screens/profile_screen.dart
   widgets/vehicle_marker.dart   علامات التاجر/الشاحنة/التريسيكل
+  models/backhaul_trip.dart     نموذج رحلة Backhaul
 supabase/
   migrations/0001_realtime_push.sql
   migrations/0002_navi_schema.sql
+  migrations/0003_backhaul_sharing.sql
   setup_all.sql                 ← شغّله في SQL Editor
 ```
 

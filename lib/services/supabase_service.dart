@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/app_user.dart';
+import '../models/backhaul_trip.dart';
 import '../models/driver_trip.dart';
 import '../models/shipment.dart';
 
@@ -379,6 +380,46 @@ class SupabaseService {
               .map((row) => DriverTrip.fromMap(Map<String, dynamic>.from(row)))
               .toList(),
         );
+  }
+
+  /// Trajets proposant de la capacite restante (partage de retour / backhaul).
+  static Future<List<BackhaulTrip>> fetchBackhaulTrips() async {
+    final rows = await client
+        .from('trips')
+        .select()
+        .gt('available_capacity', 0)
+        .order('departure_time', ascending: true);
+    return rows
+        .map((row) => BackhaulTrip.fromMap(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  static Stream<List<BackhaulTrip>> streamBackhaulTrips() {
+    return client
+        .from('trips')
+        .stream(primaryKey: ['id'])
+        .map(
+          (rows) => rows
+              .map(
+                (row) => BackhaulTrip.fromMap(
+                  Map<String, dynamic>.from(row),
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  /// Reserve du poids sur un trajet. L'operation est atomique cote serveur :
+  /// verrouillage de la ligne, verification de la capacite, mise a jour des
+  /// champs available_capacity / occupied_capacity / status.
+  static Future<void> bookBackhaulCapacity({
+    required String tripId,
+    required double weightKg,
+  }) async {
+    await client.rpc(
+      'book_backhaul_capacity',
+      params: {'p_trip_id': tripId, 'p_weight': weightKg},
+    );
   }
 
   static Future<List<Shipment>> fetchShipments() async {

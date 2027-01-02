@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/app_user.dart';
 import '../theme.dart';
 import 'add_driver_screen.dart';
+import 'backhaul_screen.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
 import 'shipments_screen.dart';
@@ -33,10 +34,11 @@ class _HomeShellState extends State<HomeShell> {
       _tabs = [
         MapScreen(user: widget.user),
         ShipmentsScreen(user: widget.user),
+        BackhaulScreen(user: widget.user),
         AddDriverScreen(admin: widget.user),
         ProfileScreen(user: widget.user, onSignedOut: widget.onSignedOut),
       ];
-      _titles = ['Carte', 'Expéditions', 'Chauffeurs', 'Profil'];
+      _titles = ['Carte', 'Expéditions', 'Backhaul', 'Chauffeurs', 'Profil'];
     } else {
       _tabs = [
         MapScreen(user: widget.user),
@@ -133,6 +135,12 @@ class _HomeShellState extends State<HomeShell> {
             selectedIcon: Icon(Icons.inventory_2),
             label: 'Expéditions',
           ),
+          if (isShipper)
+            const NavigationDestination(
+              icon: Icon(Icons.handshake_outlined),
+              selectedIcon: Icon(Icons.handshake),
+              label: 'Backhaul',
+            ),
           if (isShipper)
             const NavigationDestination(
               icon: Icon(Icons.person_add_outlined),
