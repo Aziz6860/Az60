@@ -12,29 +12,37 @@ import '../theme.dart';
 import '../widgets/vehicle_marker.dart';
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, required this.user});
+  const MapScreen({super.key, required this.user, this.fullscreen = false});
 
   final AppUser user;
+  final bool fullscreen;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen>
+    with SingleTickerProviderStateMixin {
+  static const LatLng _regionCenter = LatLng(10.5350, -6.6950);
+  static const LatLng _defaultMerchantPoint = LatLng(10.5600, -6.7600);
+
+  final MapController _mapController = MapController();
+  late final AnimationController _truckController;
   List<DriverTrip> _trips = [];
   bool _loadingTrips = true;
   String? _tripsError;
   StreamSubscription<List<DriverTrip>>? _tripsSub;
   Timer? _refreshTimer;
-  LatLng _merchantPos = const LatLng(
-    SupabaseService.defaultLat,
-    SupabaseService.defaultLon,
-  );
+  LatLng _merchantPos = _defaultMerchantPoint;
   bool _locating = false;
 
   @override
   void initState() {
     super.initState();
+    _truckController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..repeat();
     _loadTrips();
     _subscribeTrips();
     _refreshTimer = Timer.periodic(
@@ -47,12 +55,14 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _refreshTimer?.cancel();
     _tripsSub?.cancel();
+    _truckController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
   LatLng get _merchantPosition => widget.user.isShipper
       ? _merchantPos
-      : const LatLng(SupabaseService.defaultLat, SupabaseService.defaultLon);
+      : _defaultMerchantPoint;
 
   void _subscribeTrips() {
     try {
@@ -134,6 +144,11 @@ class _MapScreenState extends State<MapScreen> {
         );
         if (mounted) setState(() => _merchantPos = point);
       }
+      if (mounted) {
+        try {
+          _mapController.move(point, 13);
+        } catch (_) {}
+      }
       _showMessage(
         widget.user.isShipper
             ? 'Position du marchand mise à jour.'
@@ -158,6 +173,21 @@ class _MapScreenState extends State<MapScreen> {
       LengthUnit.Meter,
       _merchantPosition,
       LatLng(trip.latitude, trip.longitude),
+    );
+  }
+
+  LatLng _interpolate(LatLng a, LatLng b, double t) {
+    return LatLng(
+      a.latitude + (b.latitude - a.latitude) * t,
+      a.longitude + (b.longitude - a.longitude) * t,
+    );
+  }
+
+  void _openFullscreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MapScreen(user: widget.user, fullscreen: true),
+      ),
     );
   }
 
@@ -197,12 +227,16 @@ class _MapScreenState extends State<MapScreen> {
           ),
     ];
 
-    return Stack(
+    final topInset = widget.fullscreen
+        ? MediaQuery.of(context).padding.top
+        : 0.0;
+    final mapContent = Stack(
       children: [
         FlutterMap(
+          mapController: _mapController,
           options: MapOptions(
-            initialCenter: merchant,
-            initialZoom: 12.4,
+            initialCenter: _regionCenter,
+            initialZoom: 12.0,
             minZoom: 3,
             maxZoom: 19,
           ),
@@ -224,8 +258,29 @@ class _MapScreenState extends State<MapScreen> {
                     color: NaviColors.navy,
                   ),
                 ],
-              ),
+            ),
             MarkerLayer(markers: markers),
+            AnimatedBuilder(
+              animation: _truckController,
+              builder: (context, _) {
+                if (nearest == null) return const SizedBox.shrink();
+                final point = _interpolate(
+                  merchant,
+                  LatLng(nearest.latitude, nearest.longitude),
+                  _truckController.value,
+                );
+                return MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: point,
+                      width: 50,
+                      height: 50,
+                      child: const MovingTruckMarker(),
+                    ),
+                  ],
+                );
+              },
+            ),
             SafeArea(
               child: ExpandableAttributionLayer(
                 alignment: Alignment.bottomLeft,
@@ -238,7 +293,7 @@ class _MapScreenState extends State<MapScreen> {
           ],
         ),
         Positioned(
-          top: 12,
+          top: topInset + (widget.fullscreen ? 64 : 12),
           left: 12,
           right: 12,
           child: _NearestDriverCard(
@@ -247,12 +302,17 @@ class _MapScreenState extends State<MapScreen> {
             loading: _loadingTrips,
             error: _tripsError,
             onRefresh: () => _loadTrips(),
+            onFullscreen: widget.fullscreen ? null : _openFullscreen,
           ),
         ),
         Positioned(
           right: 12,
-          bottom: 28,
+          bottom: 28 +
+              (widget.fullscreen ? MediaQuery.of(context).padding.bottom : 0),
           child: FloatingActionButton.extended(
+            heroTag: widget.fullscreen
+                ? 'navi_locate_fullscreen'
+                : 'navi_locate_map',
             onPressed: _locating ? null : _locate,
             backgroundColor: NaviColors.navy,
             foregroundColor: Colors.white,
@@ -273,6 +333,31 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ],
     );
+
+    if (!widget.fullscreen) return mapContent;
+
+    return Scaffold(
+      backgroundColor: NaviColors.background,
+      body: Stack(
+        children: [
+          Positioned.fill(child: mapContent),
+          Positioned(
+            top: topInset + 12,
+            left: 12,
+            child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              elevation: 4,
+              child: IconButton(
+                tooltip: 'Retour',
+                icon: const Icon(Icons.arrow_back, color: NaviColors.navy),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -283,6 +368,7 @@ class _NearestDriverCard extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.onRefresh,
+    this.onFullscreen,
   });
 
   final DriverTrip? driver;
@@ -290,6 +376,7 @@ class _NearestDriverCard extends StatelessWidget {
   final bool loading;
   final String? error;
   final VoidCallback onRefresh;
+  final VoidCallback? onFullscreen;
 
   String _distanceLabel() {
     final meters = distanceMeters ?? 0;
@@ -392,6 +479,12 @@ class _NearestDriverCard extends StatelessWidget {
                 tooltip: 'Actualiser',
                 icon: const Icon(Icons.refresh, color: NaviColors.navy),
               ),
+              if (onFullscreen != null)
+                IconButton(
+                  onPressed: onFullscreen,
+                  tooltip: 'Plein écran',
+                  icon: const Icon(Icons.fullscreen, color: NaviColors.navy),
+                ),
             ],
           ),
           if (error != null) ...[

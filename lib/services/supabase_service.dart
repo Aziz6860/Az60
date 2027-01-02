@@ -8,8 +8,9 @@ import '../models/driver_trip.dart';
 import '../models/shipment.dart';
 
 class SupabaseService {
-  static const double defaultLat = 12.6392; // Bamako
-  static const double defaultLon = -8.0029;
+  // Position par defaut : Kadiolo (axe Kadiolo / Zegoua).
+  static const double defaultLat = 10.56;
+  static const double defaultLon = -6.76;
   static const Uuid _uuid = Uuid();
 
   static SupabaseClient get client => Supabase.instance.client;

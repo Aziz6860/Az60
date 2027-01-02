@@ -67,4 +67,14 @@ void main() {
     expect(_coloredBox(NaviColors.green), findsWidgets);
     expect(find.text('Ma position'), findsOneWidget);
   });
+
+  testWidgets('camion en mouvement sur le trajet (A -> B)', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: MovingTruckMarker())),
+      ),
+    );
+    expect(find.byIcon(Icons.local_shipping), findsOneWidget);
+    expect(_coloredBox(const Color(0xFFFFB300)), findsWidgets);
+  });
 }

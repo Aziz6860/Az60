@@ -98,12 +98,12 @@ class DriverMapMarker extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 color: trip.isAvailable
-                    ? Colors.white
-                    : const Color(0xFFF1F5F9),
+                    ? crownColor
+                    : const Color(0xFFCBD5E1),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: crownColor,
-                  width: highlighted ? 4 : 2.5,
+                  color: Colors.white,
+                  width: highlighted ? 4 : 3,
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -117,7 +117,7 @@ class DriverMapMarker extends StatelessWidget {
               ),
               child: Icon(
                 trip.vehicleType.icon,
-                color: NaviColors.navy,
+                color: trip.isAvailable ? Colors.white : NaviColors.textMuted,
                 size: highlighted ? 25 : 21,
               ),
             ),
@@ -127,13 +127,13 @@ class DriverMapMarker extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: crownColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
-                child: const Icon(
-                  Icons.workspace_premium,
                   color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: crownColor, width: 1.5),
+                ),
+                child: Icon(
+                  Icons.workspace_premium,
+                  color: crownColor,
                   size: 11,
                 ),
               ),
@@ -168,6 +168,36 @@ class DriverMapMarker extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Petite camionnette qui se deplace le long du trajet (A -> B).
+class MovingTruckMarker extends StatelessWidget {
+  const MovingTruckMarker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFB300),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFB300).withValues(alpha: 0.55),
+            blurRadius: 10,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: const Icon(
+        Icons.local_shipping,
+        color: Colors.white,
+        size: 22,
+      ),
     );
   }
 }
